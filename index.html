@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#dc2626" />
+  <title>게임 시간표 (실시간 자동 이월)</title>
+  <style>
+    :root {
+      --pokedex-red: #dc2626;
+      --pokedex-dark-red: #991b1b;
+      --screen-bg: #f8fafc;
+      --card-bg: #ffffff;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --accent-blue: #2563eb;
+      --accent-yellow: #facc15;
+      --accent-green: #16a34a;
+      --border-color: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: linear-gradient(160deg, #ef4444 0%, #b91c1c 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      color: var(--text-main);
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 440px;
+      background: var(--screen-bg);
+      border-radius: 28px;
+      border: 6px solid #1e293b;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      overflow: hidden;
+      padding-bottom: 20px;
+    }
+
+    .header {
+      background: linear-gradient(135deg, var(--pokedex-red), var(--pokedex-dark-red));
+      color: #fff;
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 4px solid #1e293b;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .lens {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #93c5fd, #2563eb 60%, #1e3a8a);
+      border: 3px solid #fff;
+      box-shadow: 0 0 8px rgba(147, 197, 253, 0.8);
+    }
+
+    .mini-dots {
+      display: flex;
+      gap: 5px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1.5px solid #1e293b;
+    }
+
+    .dot.r { background: #f87171; }
+    .dot.y { background: #facc15; }
+    .dot.g { background: #4ade80; }
+
+    .header-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .content {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* 실시간 시계 및 다음 리셋 안내 배너 */
+    .clock-banner {
+      background: #1e293b;
+      color: #f8fafc;
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.8rem;
+    }
+
+    .clock-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+      margin-right: 5px;
+      box-shadow: 0 0 6px #4ade80;
+    }
+
+    .clock-countdown {
+      color: #fde047;
+      font-weight: 700;
+      font-size: 0.78rem;
+    }
+
+    /* 주차 네비게이션 */
+    .week-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card-bg);
+      padding: 10px 14px;
+      border-radius: 16px;
+      border: 2px solid var(--border-color);
+    }
+
+    .week-btn {
+      background: #e2e8f0;
+      border: none;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+
+    .week-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .week-btn:not(:disabled):active {
+      background: #cbd5e1;
+      transform: scale(0.96);
+    }
+
+    .week-info {
+      text-align: center;
+    }
+
+    .week-label {
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+
+    .week-date-range {
+      font-size: 0.73rem;
+      color: var(--text-sub);
+      margin-top: 1px;
+    }
+
+    .week-badge {
+      display: inline-block;
+      margin-top: 3px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #fef08a;
+      color: #854d0e;
+    }
+
+    /* 메인 시간 표시 카드 */
+    .timer-card {
+      background: var(--card-bg);
+      border-radius: 20px;
+      padding: 18px;
+      border: 2px solid var(--border-color);
+      text-align: center;
+      position: relative;
+    }
+
+    .time-main {
+      font-size: 2.8rem;
+      font-weight: 900;
+      color: var(--text-main);
+      line-height: 1.1;
+      margin: 4px 0;
+    }
+
+    .time-sub {
+      font-size: 0.85rem;
+      color: var(--text-sub);
+      font-weight: 600;
+    }
+
+    .progress-wrap {
+      margin-top: 14px;
+      background: #e2e8f0;
+      height: 16px;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1.5px solid #94a3b8;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 20%;
+      background: linear-gradient(90deg, #facc15, #22c55e);
+      transition: width 0.25s ease;
+    }
+
+    .rule-note {
+      margin-top: 8px;
+      font-size: 0.75rem;
+      color: #64748b;
+    }
+
+    /* +/- 버튼 그리드 */
+    .btn-section-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      margin-bottom: 6px;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .time-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 12px 0;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+
+    .time-btn:active {
+      transform: scale(0.95);
+    }
+
+    .btn-plus {
+      background: #dbeafe;
+      color: #1d4ed8;
+      border: 2px solid #93c5fd;
+    }
+
+    .btn-minus {
+      background: #fee2e2;
+      color: #b91c1c;
+      border: 2px solid #fca5a5;
+    }
+
+    /* 임시 한도 설정 카드 */
+    .temp-card {
+      background: var(--card-bg);
+      border-radius: 18px;
+      padding: 14px;
+      border: 2px solid var(--border-color);
+    }
+
+    .temp-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .temp-title {
+      font-size: 0.92rem;
+      font-weight: 800;
+    }
+
+    .temp-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .temp-inputs input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      font-size: 0.9rem;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .apply-btn {
+      background: #1e293b;
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .clear-temp-btn {
+      background: #f1f5f9;
+      color: #475569;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    /* 스타팅 포켓몬 스티커 팔레트 */
+    .sticker-palette {
+      background: var(--card-bg);
+      border-radius: 18px;
+      padding: 12px 14px;
+      border: 2px solid var(--border-color);
+    }
+
+    .palette-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .palette-title {
+      font-size: 0.88rem;
+      font-weight: 800;
+    }
+
+    .palette-hint {
+      font-size: 0.72rem;
+      color: #64748b;
+    }
+
+    .sticker-choices {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .sticker-pick-btn {
+      background: #f8fafc;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 12px;
+      padding: 6px 2px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .sticker-pick-btn:active {
+      background: #fef9c3;
+      transform: scale(0.95);
+    }
+
+    #sticker-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+
+    .placed-sticker {
+      position: absolute;
+      width: 62px;
+      height: 62px;
+      pointer-events: auto;
+      cursor: grab;
+      touch-action: none;
+      filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.25));
+      transition: transform 0.1s;
+    }
+
+    .placed-sticker:active {
+      cursor: grabbing;
+      transform: scale(1.12);
+    }
+
+    .footer-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 4px;
+    }
+
+    .reset-all-btn {
+      background: transparent;
+      border: 1px solid #94a3b8;
+      color: #475569;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <div id="sticker-layer"></div>
+
+    <div class="header">
+      <div class="header-left">
+        <div class="lens"></div>
+        <div class="mini-dots">
+          <div class="dot r"></div>
+          <div class="dot y"></div>
+          <div class="dot g"></div>
+        </div>
+      </div>
+      <div class="header-title">
+        <svg width="24" height="24" viewBox="0 0 100 100">
+          <circle cx="50" cy="50" r="45" fill="#fff" stroke="#1e293b" stroke-width="8"/>
+          <path d="M5,50 A45,45 0 0,1 95,50 Z" fill="#ef4444" stroke="#1e293b" stroke-width="8"/>
+          <line x1="5" y1="50" x2="95" y2="50" stroke="#1e293b" stroke-width="8"/>
+          <circle cx="50" cy="50" r="14" fill="#fff" stroke="#1e293b" stroke-width="7"/>
+        </svg>
+        게임 시간표
+      </div>
+    </div>
+
+    <div class="content">
+      <!-- 실시간 시계 및 자동 이월 카운트다운 -->
+      <div class="clock-banner">
+        <div class="clock-top">
+          <span><span class="live-dot"></span><span id="live-now-text">현재 시각 불러오는 중...</span></span>
+          <span id="current-week-tag">실시간 동기화</span>
+        </div>
+        <div class="clock-countdown" id="next-reset-countdown">다음 주 자동 이월(+120분)까지 계산 중...</div>
+      </div>
+
+      <!-- 주차 이동 바 (과거 기록 조회 및 이번 주 복귀) -->
+      <div class="week-bar">
+        <button class="week-btn" id="prev-week-btn" onclick="prevWeek()">◀ 이전 주</button>
+        <div class="week-info">
+          <div class="week-label" id="week-display">1주차 (이번 주)</div>
+          <div class="week-date-range" id="week-date-range"></div>
+          <div class="week-badge" id="limit-badge">최대 한도: 600분</div>
+        </div>
+        <button class="week-btn" id="next-week-btn" onclick="nextWeek()">이번 주 ▶</button>
+      </div>
+
+      <!-- 메인 시간 카드 -->
+      <div class="timer-card">
+        <div class="time-sub" id="card-subtitle">이번 주 사용 가능 시간</div>
+        <div class="time-main" id="time-display">120분</div>
+        <div class="time-sub" id="hour-sub">(2시간 0분)</div>
+        <div class="progress-wrap">
+          <div class="progress-bar" id="progress-bar"></div>
+        </div>
+        <div class="rule-note">매주 월요일 00:00 실제 달력 기준으로 +120분 자동 이월됩니다</div>
+      </div>
+
+      <!-- 시간 더하기/빼기 버튼 -->
+      <div>
+        <div class="btn-section-title">시간 추가 (가산)</div>
+        <div class="btn-grid">
+          <button class="time-btn btn-plus" onclick="adjustTime(10)">+10분</button>
+          <button class="time-btn btn-plus" onclick="adjustTime(15)">+15분</button>
+          <button class="time-btn btn-plus" onclick="adjustTime(30)">+30분</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="btn-section-title">시간 사용 (차감)</div>
+        <div class="btn-grid">
+          <button class="time-btn btn-minus" onclick="adjustTime(-10)">-10분</button>
+          <button class="time-btn btn-minus" onclick="adjustTime(-15)">-15분</button>
+          <button class="time-btn btn-minus" onclick="adjustTime(-30)">-30분</button>
+        </div>
+      </div>
+
+      <!-- 기간별 임시 한도 설정 -->
+      <div class="temp-card">
+        <div class="temp-header">
+          <span class="temp-title">기간별 임시 한도 설정</span>
+          <button class="clear-temp-btn" onclick="clearTempLimit()">기본(600분) 복귀</button>
+        </div>
+        <div class="temp-inputs">
+          <input type="number" id="temp-weeks-input" placeholder="몇 주 (예: 2)" min="1" max="52" />
+          <input type="number" id="temp-limit-input" placeholder="한도 분 (예: 300)" min="0" max="2000" />
+          <button class="apply-btn" onclick="applyTempLimit()">적용</button>
+        </div>
+      </div>
+
+      <!-- 스타팅 포켓몬 스티커 팔레트 -->
+      <div class="sticker-palette">
+        <div class="palette-top">
+          <span class="palette-title">스타팅 포켓몬 스티커</span>
+          <span class="palette-hint">클릭해서 붙이기 · 드래그 이동 · 더블클릭 삭제</span>
+        </div>
+        <div class="sticker-choices">
+          <button class="sticker-pick-btn" onclick="addSticker('bulbasaur')">
+            <span id="icon-bulbasaur"></span>
+            이상해씨
+          </button>
+          <button class="sticker-pick-btn" onclick="addSticker('charmander')">
+            <span id="icon-charmander"></span>
+            파이리
+          </button>
+          <button class="sticker-pick-btn" onclick="addSticker('squirtle')">
+            <span id="icon-squirtle"></span>
+            꼬부기
+          </button>
+          <button class="sticker-pick-btn" onclick="addSticker('pikachu')">
+            <span id="icon-pikachu"></span>
+            피카츄
+          </button>
+          <button class="sticker-pick-btn" onclick="addSticker('pokeball')">
+            <span id="icon-pokeball"></span>
+            몬스터볼
+          </button>
+        </div>
+      </div>
+
+      <div class="footer-actions">
+        <button class="reset-all-btn" onclick="clearStickers()">스티커 모두 떼기</button>
+        <button class="reset-all-btn" onclick="resetAll()">오늘을 1주차로 재시작</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = "pokemon_game_timetable_realtime_v2";
+    const MS_PER_WEEK = 7 * 24 * 60 * 60 * 1000;
+
+    const STICKER_SVGS = {
+      bulbasaur: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+        <ellipse cx="50" cy="34" rx="24" ry="20" fill="#16a34a" stroke="#1e293b" stroke-width="4"/>
+        <path d="M36 22 Q50 10 64 22" fill="none" stroke="#15803d" stroke-width="4"/>
+        <rect x="24" y="42" width="52" height="38" rx="18" fill="#4ade80" stroke="#1e293b" stroke-width="4"/>
+        <circle cx="38" cy="58" r="5" fill="#dc2626"/>
+        <circle cx="62" cy="58" r="5" fill="#dc2626"/>
+        <path d="M42 69 Q50 75 58 69" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="32" cy="48" r="4" fill="#15803d"/>
+        <circle cx="68" cy="49" r="3.5" fill="#15803d"/>
+      </svg>`,
+      charmander: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+        <path d="M74 68 Q92 52 84 36 Q76 48 68 58" fill="#f97316" stroke="#1e293b" stroke-width="3.5"/>
+        <circle cx="84" cy="36" r="6" fill="#facc15"/>
+        <rect x="25" y="24" width="46" height="56" rx="22" fill="#fb923c" stroke="#1e293b" stroke-width="4"/>
+        <ellipse cx="48" cy="64" rx="14" ry="12" fill="#fef08a"/>
+        <circle cx="38" cy="42" r="4.5" fill="#1e293b"/>
+        <circle cx="58" cy="42" r="4.5" fill="#1e293b"/>
+        <path d="M41 51 Q48 57 55 51" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>`,
+      squirtle: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+        <circle cx="50" cy="52" r="28" fill="#38bdf8" stroke="#1e293b" stroke-width="4"/>
+        <ellipse cx="50" cy="64" rx="16" ry="12" fill="#fef08a" stroke="#1e293b" stroke-width="3"/>
+        <circle cx="39" cy="44" r="4.5" fill="#1e293b"/>
+        <circle cx="61" cy="44" r="4.5" fill="#1e293b"/>
+        <path d="M42 53 Q50 59 58 53" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>`,
+      pikachu: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+        <polygon points="24,42 14,12 38,32" fill="#facc15" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+        <polygon points="18,24 14,12 26,20" fill="#1e293b"/>
+        <polygon points="76,42 86,12 62,32" fill="#facc15" stroke="#1e293b" stroke-width="4" stroke-linejoin="round"/>
+        <polygon points="82,24 86,12 74,20" fill="#1e293b"/>
+        <rect x="22" y="30" width="56" height="50" rx="24" fill="#facc15" stroke="#1e293b" stroke-width="4"/>
+        <circle cx="37" cy="50" r="4.5" fill="#1e293b"/>
+        <circle cx="63" cy="50" r="4.5" fill="#1e293b"/>
+        <circle cx="30" cy="60" r="6" fill="#ef4444"/>
+        <circle cx="70" cy="60" r="6" fill="#ef4444"/>
+        <path d="M44 60 Q50 65 56 60" fill="none" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>`,
+      pokeball: `<svg viewBox="0 0 100 100" width="100%" height="100%">
+        <circle cx="50" cy="50" r="40" fill="#fff" stroke="#1e293b" stroke-width="6"/>
+        <path d="M10,50 A40,40 0 0,1 90,50 Z" fill="#ef4444" stroke="#1e293b" stroke-width="6"/>
+        <line x1="10" y1="50" x2="90" y2="50" stroke="#1e293b" stroke-width="6"/>
+        <circle cx="50" cy="50" r="13" fill="#fff" stroke="#1e293b" stroke-width="6"/>
+      </svg>`
+    };
+
+    Object.keys(STICKER_SVGS).forEach(key => {
+      const el = document.getElementById("icon-" + key);
+      if (el) {
+        el.style.width = "30px";
+        el.style.height = "30px";
+        el.innerHTML = STICKER_SVGS[key];
+      }
+    });
+
+    // 기준 날짜가 속한 주의 월요일 00:00:00 (로컬 시각) 타임스탬프 반환
+    function getMondayStart(dateObj) {
+      const d = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+      const day = d.getDay(); // 0(일) ~ 6(토)
+      const diffToMonday = day === 0 ? -6 : 1 - day;
+      d.setDate(d.getDate() + diffToMonday);
+      d.setHours(0, 0, 0, 0);
+      return d.getTime();
+    }
+
+    // 실제 현재 달력 기준으로 몇 주차인지 계산 (최소 1주차)
+    function getRealWeekNumber(startMondayMs, nowMs) {
+      const currentMondayMs = getMondayStart(new Date(nowMs));
+      const diffWeeks = Math.floor((currentMondayMs - startMondayMs) / MS_PER_WEEK);
+      return Math.max(1, diffWeeks + 1);
+    }
+
+    let state = {
+      startMondayMs: getMondayStart(new Date()),
+      viewingWeek: 1,
+      weeks: {
+        1: { time: 120, limit: 600, isTemp: false }
+      },
+      // 임시 한도 적용 범위: tempStartWeek ~ tempEndWeek (포함)
+      tempRange: null,
+      stickers: []
+    };
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          state = JSON.parse(saved);
+        }
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {}
+    }
+
+    function getLimitForWeek(wk) {
+      if (state.tempRange && wk >= state.tempRange.startWeek && wk <= state.tempRange.endWeek) {
+        return { limit: state.tempRange.limit, isTemp: true };
+      }
+      return { limit: 600, isTemp: false };
+    }
+
+    // 실제 시간 경과에 맞춰 1주차부터 현재 실제 주차까지 빠짐없이 이월 자동 생성
+    function syncWithRealTime(jumpToLatest = false) {
+      const nowMs = Date.now();
+      const realWeek = getRealWeekNumber(state.startMondayMs, nowMs);
+
+      if (!state.weeks[1]) {
+        const info1 = getLimitForWeek(1);
+        state.weeks[1] = { time: 120, limit: info1.limit, isTemp: info1.isTemp };
+      }
+
+      let changed = false;
+      for (let wk = 2; wk <= realWeek; wk++) {
+        if (!state.weeks[wk]) {
+          const prev = state.weeks[wk - 1];
+          const info = getLimitForWeek(wk);
+          let carried = prev.time + 120;
+          if (carried > info.limit) carried = info.limit;
+          state.weeks[wk] = {
+            time: carried,
+            limit: info.limit,
+            isTemp: info.isTemp
+          };
+          changed = true;
+        }
+      }
+
+      if (jumpToLatest || state.viewingWeek > realWeek) {
+        state.viewingWeek = realWeek;
+        changed = true;
+      }
+
+      if (changed) {
+        saveState();
+      }
+      return realWeek;
+    }
+
+    function formatWeekRange(wk) {
+      const startMs = state.startMondayMs + (wk - 1) * MS_PER_WEEK;
+      const endMs = startMs + 6 * 24 * 60 * 60 * 1000;
+      const s = new Date(startMs);
+      const e = new Date(endMs);
+      return `${s.getMonth() + 1}/${s.getDate()}(월) ~ ${e.getMonth() + 1}/${e.getDate()}(일)`;
+    }
+
+    function updateClockBanner() {
+      const now = new Date();
+      const days = ["일", "월", "화", "수", "목", "금", "토"];
+      const pad = n => String(n).padStart(2, "0");
+      const nowStr = `${now.getFullYear()}.${pad(now.getMonth() + 1)}.${pad(now.getDate())} (${days[now.getDay()]}) ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+      document.getElementById("live-now-text").textContent = nowStr;
+
+      // 다음 월요일 00:00까지 남은 시간 계산
+      const currentMondayMs = getMondayStart(now);
+      const nextMondayMs = currentMondayMs + MS_PER_WEEK;
+      const remainMs = Math.max(0, nextMondayMs - now.getTime());
+
+      const totalSec = Math.floor(remainMs / 1000);
+      const d = Math.floor(totalSec / 86400);
+      const h = Math.floor((totalSec % 86400) / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+
+      document.getElementById("next-reset-countdown").textContent =
+        `다음 자동 이월(+120분)까지: ${d}일 ${pad(h)}시간 ${pad(m)}분 ${pad(s)}초`;
+    }
+
+    function render() {
+      const realWeek = syncWithRealTime(false);
+      const wk = state.viewingWeek;
+      const w = state.weeks[wk];
+
+      const isCurrentRealWeek = wk === realWeek;
+      document.getElementById("week-display").textContent =
+        isCurrentRealWeek ? `${wk}주차 (이번 주)` : `${wk}주차 (지난 기록)`;
+      document.getElementById("week-date-range").textContent = formatWeekRange(wk);
+
+      document.getElementById("prev-week-btn").disabled = wk <= 1;
+      document.getElementById("next-week-btn").disabled = wk >= realWeek;
+      document.getElementById("next-week-btn").textContent =
+        wk + 1 === realWeek ? "이번 주 ▶" : "다음 주 ▶";
+
+      const badge = document.getElementById("limit-badge");
+      if (w.isTemp && state.tempRange) {
+        const leftWeeks = Math.max(0, state.tempRange.endWeek - wk);
+        badge.textContent = `임시 한도: ${w.limit}분` + (leftWeeks > 0 ? ` (앞으로 ${leftWeeks}주 더 적용)` : " (이번 주까지)");
+        badge.style.background = "#dbeafe";
+        badge.style.color = "#1e40af";
+      } else {
+        badge.textContent = `최대 한도: ${w.limit}분`;
+        badge.style.background = "#fef08a";
+        badge.style.color = "#854d0e";
+      }
+
+      document.getElementById("card-subtitle").textContent =
+        isCurrentRealWeek ? "이번 주 사용 가능 시간" : `${wk}주차 잔여 시간 기록`;
+      document.getElementById("time-display").textContent = `${w.time}분`;
+      const hrs = Math.floor(w.time / 60);
+      const mins = w.time % 60;
+      document.getElementById("hour-sub").textContent = `(${hrs}시간 ${mins}분)`;
+
+      const pct = w.limit > 0 ? Math.min(100, Math.round((w.time / w.limit) * 100)) : 0;
+      document.getElementById("progress-bar").style.width = `${pct}%`;
+    }
+
+    function recalculateFromWeek(fromWeek) {
+      const realWeek = getRealWeekNumber(state.startMondayMs, Date.now());
+      for (let wk = fromWeek + 1; wk <= realWeek; wk++) {
+        const prev = state.weeks[wk - 1];
+        const info = getLimitForWeek(wk);
+        let carried = prev.time + 120;
+        if (carried > info.limit) carried = info.limit;
+        state.weeks[wk] = {
+          time: carried,
+          limit: info.limit,
+          isTemp: info.isTemp
+        };
+      }
+    }
+
+    function adjustTime(delta) {
+      const wk = state.viewingWeek;
+      const w = state.weeks[wk];
+      let next = w.time + delta;
+      if (next < 0) next = 0;
+      if (next > w.limit) next = w.limit;
+      w.time = next;
+
+      recalculateFromWeek(wk);
+      saveState();
+      render();
+    }
+
+    function nextWeek() {
+      const realWeek = getRealWeekNumber(state.startMondayMs, Date.now());
+      if (state.viewingWeek < realWeek) {
+        state.viewingWeek += 1;
+        saveState();
+        render();
+      }
+    }
+
+    function prevWeek() {
+      if (state.viewingWeek > 1) {
+        state.viewingWeek -= 1;
+        saveState();
+        render();
+      }
+    }
+
+    function applyTempLimit() {
+      const weeksVal = parseInt(document.getElementById("temp-weeks-input").value, 10);
+      const limitVal = parseInt(document.getElementById("temp-limit-input").value, 10);
+
+      if (isNaN(weeksVal) || weeksVal < 1 || isNaN(limitVal) || limitVal < 0) {
+        alert("적용할 주 수(1 이상)와 한도(분)를 정확히 입력해 주세요.");
+        return;
+      }
+
+      const startWk = state.viewingWeek;
+      const endWk = startWk + weeksVal - 1;
+      state.tempRange = { startWeek: startWk, endWeek: endWk, limit: limitVal };
+
+      const w = state.weeks[startWk];
+      w.limit = limitVal;
+      w.isTemp = true;
+      if (w.time > limitVal) w.time = limitVal;
+
+      recalculateFromWeek(startWk);
+
+      document.getElementById("temp-weeks-input").value = "";
+      document.getElementById("temp-limit-input").value = "";
+
+      saveState();
+      render();
+    }
+
+    function clearTempLimit() {
+      state.tempRange = null;
+      const realWeek = getRealWeekNumber(state.startMondayMs, Date.now());
+      for (let wk = state.viewingWeek; wk <= realWeek; wk++) {
+        if (state.weeks[wk]) {
+          state.weeks[wk].limit = 600;
+          state.weeks[wk].isTemp = false;
+        }
+      }
+      recalculateFromWeek(state.viewingWeek);
+      saveState();
+      render();
+    }
+
+    function addSticker(type) {
+      const id = "st_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+      state.stickers.push({
+        id,
+        type,
+        x: 150 + Math.floor(Math.random() * 60 - 30),
+        y: 180 + Math.floor(Math.random() * 60 - 30)
+      });
+      saveState();
+      renderStickers();
+    }
+
+    function clearStickers() {
+      state.stickers = [];
+      saveState();
+      renderStickers();
+    }
+
+    function renderStickers() {
+      const layer = document.getElementById("sticker-layer");
+      layer.innerHTML = "";
+      const shell = document.getElementById("app-shell");
+
+      state.stickers.forEach(st => {
+        const div = document.createElement("div");
+        div.className = "placed-sticker";
+        div.style.left = st.x + "px";
+        div.style.top = st.y + "px";
+        div.innerHTML = STICKER_SVGS[st.type] || "";
+
+        div.ondblclick = () => {
+          state.stickers = state.stickers.filter(item => item.id !== st.id);
+          saveState();
+          renderStickers();
+        };
+
+        let isDragging = false;
+        let offsetX = 0;
+        let offsetY = 0;
+
+        const onStart = (clientX, clientY) => {
+          isDragging = true;
+          const rect = div.getBoundingClientRect();
+          offsetX = clientX - rect.left;
+          offsetY = clientY - rect.top;
+        };
+
+        const onMove = (clientX, clientY) => {
+          if (!isDragging) return;
+          const shellRect = shell.getBoundingClientRect();
+          let newX = clientX - shellRect.left - offsetX;
+          let newY = clientY - shellRect.top - offsetY;
+          newX = Math.max(0, Math.min(shellRect.width - 62, newX));
+          newY = Math.max(0, Math.min(shellRect.height - 62, newY));
+          div.style.left = newX + "px";
+          div.style.top = newY + "px";
+          st.x = newX;
+          st.y = newY;
+        };
+
+        const onEnd = () => {
+          if (isDragging) {
+            isDragging = false;
+            saveState();
+          }
+        };
+
+        div.addEventListener("mousedown", e => {
+          e.preventDefault();
+          onStart(e.clientX, e.clientY);
+        });
+        window.addEventListener("mousemove", e => onMove(e.clientX, e.clientY));
+        window.addEventListener("mouseup", onEnd);
+
+        div.addEventListener("touchstart", e => {
+          const t = e.touches[0];
+          onStart(t.clientX, t.clientY);
+        }, { passive: true });
+        div.addEventListener("touchmove", e => {
+          if (!isDragging) return;
+          e.preventDefault();
+          const t = e.touches[0];
+          onMove(t.clientX, t.clientY);
+        }, { passive: false });
+        div.addEventListener("touchend", onEnd);
+
+        layer.appendChild(div);
+      });
+    }
+
+    function resetAll() {
+      if (!confirm("이번 주를 1주차(120분) 기준으로 새로 시작할까요?")) return;
+      const keepStickers = state.stickers;
+      state = {
+        startMondayMs: getMondayStart(new Date()),
+        viewingWeek: 1,
+        weeks: {
+          1: { time: 120, limit: 600, isTemp: false }
+        },
+        tempRange: null,
+        stickers: keepStickers
+      };
+      saveState();
+      render();
+      renderStickers();
+    }
+
+    loadState();
+    const initialRealWeek = syncWithRealTime(true);
+    state.viewingWeek = initialRealWeek;
+    render();
+    renderStickers();
+    updateClockBanner();
+
+    // 1초마다 실시간 시계 업데이트 및 자정(월요일 00:00) 자동 주차 전환 감지
+    let lastKnownRealWeek = initialRealWeek;
+    setInterval(() => {
+      updateClockBanner();
+      const currentRealWeek = getRealWeekNumber(state.startMondayMs, Date.now());
+      if (currentRealWeek !== lastKnownRealWeek) {
+        lastKnownRealWeek = currentRealWeek;
+        syncWithRealTime(true);
+        render();
+      }
+    }, 1000);
+  </script>
+</body>
+</html>
